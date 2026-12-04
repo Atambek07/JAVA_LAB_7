@@ -92,7 +92,7 @@ class LibraryServiceTest {
         Book book = book("978-0-13-468599-1", 2);
 
         when(readerRepository.findById("R-00001")).thenReturn(Optional.of(reader));
-        when(bookRepository.findByIsbn(book.getIsbn())).thenReturn(Optional.of(book));
+        when(bookRepository.findByIsbnForUpdate(book.getIsbn())).thenReturn(Optional.of(book));
         // Правило 3: нет просрочек
         when(loanRepository.existsByReaderCardNumberAndReturnedOnIsNullAndDueOnBefore("R-00001", TODAY))
                 .thenReturn(false);
@@ -128,7 +128,7 @@ class LibraryServiceTest {
         Isbn unknown = new Isbn("978-0-00-000000-0");
 
         when(readerRepository.findById("R-00001")).thenReturn(Optional.of(reader));
-        when(bookRepository.findByIsbn(unknown)).thenReturn(Optional.empty());
+        when(bookRepository.findByIsbnForUpdate(unknown)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.issueBook("R-00001", unknown, TODAY))
                 .isInstanceOf(NotFoundException.class)
@@ -143,7 +143,7 @@ class LibraryServiceTest {
         Book book = book("978-0-13-468599-1", 2);
 
         when(readerRepository.findById("R-00001")).thenReturn(Optional.of(reader));
-        when(bookRepository.findByIsbn(book.getIsbn())).thenReturn(Optional.of(book));
+        when(bookRepository.findByIsbnForUpdate(book.getIsbn())).thenReturn(Optional.of(book));
         when(loanRepository.existsByReaderCardNumberAndReturnedOnIsNullAndDueOnBefore("R-00001", TODAY))
                 .thenReturn(true);
 
@@ -160,7 +160,7 @@ class LibraryServiceTest {
         Book book = book("978-0-13-468599-1", 2);
 
         when(readerRepository.findById("R-00001")).thenReturn(Optional.of(reader));
-        when(bookRepository.findByIsbn(book.getIsbn())).thenReturn(Optional.of(book));
+        when(bookRepository.findByIsbnForUpdate(book.getIsbn())).thenReturn(Optional.of(book));
         when(loanRepository.existsByReaderCardNumberAndReturnedOnIsNullAndDueOnBefore("R-00001", TODAY))
                 .thenReturn(false);
         // Лимит STUDENT = 3: уже на руках 3 книги
@@ -179,7 +179,7 @@ class LibraryServiceTest {
         Book book = book("978-0-13-468599-1", 1);
 
         when(readerRepository.findById("R-00001")).thenReturn(Optional.of(reader));
-        when(bookRepository.findByIsbn(book.getIsbn())).thenReturn(Optional.of(book));
+        when(bookRepository.findByIsbnForUpdate(book.getIsbn())).thenReturn(Optional.of(book));
         when(loanRepository.existsByReaderCardNumberAndReturnedOnIsNullAndDueOnBefore("R-00001", TODAY))
                 .thenReturn(false);
         when(loanRepository.countByReaderCardNumberAndReturnedOnIsNull("R-00001")).thenReturn(0L);
@@ -318,7 +318,7 @@ class LibraryServiceTest {
                 new Isbn("978-0-13-468599-1"), TODAY))
                 .isInstanceOf(NotFoundException.class);
 
-        verify(bookRepository, never()).findByIsbn(any());
+        verify(bookRepository, never()).findByIsbnForUpdate(any());
         verify(loanRepository, never()).save(any());
         verify(loanRepository, never()).existsByReaderCardNumberAndReturnedOnIsNullAndDueOnBefore(anyString(), any());
         verify(loanRepository, never()).countByReaderCardNumberAndReturnedOnIsNull(anyString());
