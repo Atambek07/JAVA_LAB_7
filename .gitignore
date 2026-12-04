@@ -21,3 +21,7 @@ db.sqlite3
 venv/
 .venv/
 node_modules/
+
+# Каталог файлов приложения (ЛР 7: обложки и отчёты)
+storage/
+.handoffs/

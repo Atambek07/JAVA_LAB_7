@@ -8,6 +8,7 @@ import kg.course.library.LibraryException;
 import kg.course.library.LimitExceededException;
 import kg.course.library.NotFoundException;
 import kg.course.library.OverdueException;
+import kg.course.library.UnsupportedFileTypeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -73,6 +74,24 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
         return toResponse(ex, HttpStatus.FORBIDDEN, "Недостаточно прав для выполнения операции", request);
+    }
+
+    /** ЛР 7, задание 4: файл не PNG и не JPEG (по содержимому) — 415 Unsupported Media Type. */
+    @ExceptionHandler(UnsupportedFileTypeException.class)
+    public ResponseEntity<Object> handleUnsupportedFile(UnsupportedFileTypeException ex, WebRequest request) {
+        return toResponse(ex, HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), request);
+    }
+
+    /**
+     * ЛР 7, задание 4: файл больше spring.servlet.multipart.max-file-size — 413 в формате ProblemDetail
+     * (без этого переопределения базовый обработчик отдаёт 413 с текстом по умолчанию).
+     */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(ex, problemDetail(HttpStatus.CONTENT_TOO_LARGE,
+                "Файл слишком большой: допускается не более 2 МБ", request), headers, HttpStatus.CONTENT_TOO_LARGE, request);
     }
 
     /** ЛР 7: внешний сервис ответил ошибкой или недоступен — 502 Bad Gateway. */

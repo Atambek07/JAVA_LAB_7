@@ -66,6 +66,12 @@ class SecurityMatrixTest {
             // ЛР 7: сведения Open Library — все (книги нет в каталоге → 404 до обращения наружу)
             "ANONYMOUS, GET,    /api/books/9780134685991/details,    404",
             "ANONYMOUS, POST,   /api/books/details/batch,            400",
+            // ЛР 7: обложки и импорт — чтение всем, изменение LIBRARIAN/ADMIN (обложки у seed-книг нет → 404)
+            "ANONYMOUS, GET,    /api/books/9785446109149/cover,      404",
+            "READER,    PUT,    /api/books/9785446109149/cover,      403",
+            "ANONYMOUS, DELETE, /api/books/9785446109149/cover,      401",
+            "READER,    POST,   /api/books/import,                   403",
+            "LIBRARIAN, POST,   /api/books/import,                   415",
             // POST, PUT, DELETE /api/books/** — LIBRARIAN, ADMIN
             "ANONYMOUS, POST,   /api/books,                          401",
             "READER,    POST,   /api/books,                          403",
