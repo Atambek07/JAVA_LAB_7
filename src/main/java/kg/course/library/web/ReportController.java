@@ -7,12 +7,22 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import kg.course.library.BookStat;
 import kg.course.library.ReaderCategory;
 import kg.course.library.repository.ReportRepository;
+import kg.course.library.service.OverdueReportService;
 import kg.course.library.service.ViewCounter;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
@@ -29,10 +39,31 @@ public class ReportController {
 
     private final ReportRepository reports;
     private final ViewCounter viewCounter;
+    private final OverdueReportService overdueReports;
 
-    public ReportController(ReportRepository reports, ViewCounter viewCounter) {
+    public ReportController(ReportRepository reports, ViewCounter viewCounter, OverdueReportService overdueReports) {
         this.reports = reports;
         this.viewCounter = viewCounter;
+        this.overdueReports = overdueReports;
+    }
+
+    /** ЛР 7, задание 5: сформированные по расписанию отчёты (имена файлов). */
+    @GetMapping("/files")
+    @Operation(summary = "Файлы отчётов", description = "Имена файлов overdue-ГГГГ-ММ-ДД.csv в каталоге отчётов")
+    public List<String> files() {
+        return overdueReports.listFiles();
+    }
+
+    /** ЛР 7, задание 5: скачивание отчёта; выход за каталог отчётов — 400, нет файла — 404. */
+    @GetMapping("/files/{name}")
+    @Operation(summary = "Скачать файл отчёта", description = "Content-Disposition: attachment")
+    public ResponseEntity<Resource> file(@PathVariable String name) {
+        Path file = overdueReports.resolveFile(name);
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(file.getFileName().toString(), StandardCharsets.UTF_8).build().toString())
+                .body(new FileSystemResource(file));
     }
 
     /** ЛР 7, задание 3: число просмотров каждой книги (GET /api/books/{isbn}) с момента запуска. */

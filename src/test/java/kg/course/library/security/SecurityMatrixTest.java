@@ -72,6 +72,11 @@ class SecurityMatrixTest {
             "ANONYMOUS, DELETE, /api/books/9785446109149/cover,      401",
             "READER,    POST,   /api/books/import,                   403",
             "LIBRARIAN, POST,   /api/books/import,                   415",
+            // ЛР 7, задание 5: файлы отчётов — LIBRARIAN, ADMIN (правило /api/reports/**)
+            "ANONYMOUS, GET,    /api/reports/files,                  401",
+            "READER,    GET,    /api/reports/files,                  403",
+            "LIBRARIAN, GET,    /api/reports/files,                  200",
+            "ADMIN,     GET,    /api/reports/files/nope.csv,         404",
             // POST, PUT, DELETE /api/books/** — LIBRARIAN, ADMIN
             "ANONYMOUS, POST,   /api/books,                          401",
             "READER,    POST,   /api/books,                          403",
