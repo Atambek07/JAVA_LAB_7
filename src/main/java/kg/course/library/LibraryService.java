@@ -250,7 +250,7 @@ public class LibraryService {
     @Transactional
     public Loan issueBook(String cardNumber, Isbn isbn, LocalDate date) {
         Reader reader = getReader(cardNumber);
-        Book book = getBook(isbn);
+        Book book = lockBook(isbn);
         return issueValidated(reader, book, date);
     }
 
@@ -265,10 +265,20 @@ public class LibraryService {
         Reader reader = getReader(cardNumber);
         List<Loan> issued = new ArrayList<>();
         for (Isbn isbn : isbns) {
-            Book book = getBook(isbn);
+            Book book = lockBook(isbn);
             issued.add(issueValidated(reader, book, date));
         }
         return issued;
+    }
+
+    /**
+     * ЛР 7, задание 3: книга под пессимистической блокировкой строки. Без неё две
+     * параллельные выдачи последнего экземпляра обе видели «0 на руках» и обе
+     * проходили проверку — тест LastCopyRaceTest получал 2 выдачи на 1 экземпляр.
+     */
+    private Book lockBook(Isbn isbn) {
+        return bookRepository.findByIsbnForUpdate(isbn).orElseThrow(() ->
+                new NotFoundException("Книга с ISBN " + (isbn != null ? isbn.value() : "null") + " не найдена в каталоге"));
     }
 
     /** Возврат книги читателем. */

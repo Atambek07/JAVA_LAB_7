@@ -1,5 +1,6 @@
 package kg.course.library.repository;
 
+import jakarta.persistence.LockModeType;
 import kg.course.library.Isbn;
 import kg.course.library.entity.Book;
 import org.springframework.data.domain.Page;
@@ -8,6 +9,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +34,16 @@ public interface BookRepository extends JpaRepository<Book, Isbn>, JpaSpecificat
     /** Книга по ISBN с авторами. */
     @EntityGraph(attributePaths = "authors")
     Optional<Book> findByIsbn(Isbn isbn);
+
+    /**
+     * ЛР 7, задание 3: книга с блокировкой строки до конца транзакции
+     * ({@code SELECT … FOR NO KEY UPDATE} в PostgreSQL). Вторая транзакция, выдающая ту же
+     * книгу, ждёт здесь, пока первая не зафиксирует выдачу, и затем видит её при подсчёте
+     * свободных экземпляров. Авторы не загружаются: для проверок выдачи они не нужны.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Book b where b.isbn = :isbn")
+    Optional<Book> findByIsbnForUpdate(@Param("isbn") Isbn isbn);
 
     /**
      * Поиск по фрагменту названия без учёта регистра
