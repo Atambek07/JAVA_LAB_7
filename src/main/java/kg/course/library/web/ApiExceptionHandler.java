@@ -1,6 +1,8 @@
 package kg.course.library.web;
 
 import kg.course.library.BookUnavailableException;
+import kg.course.library.ExternalServiceException;
+import kg.course.library.ExternalServiceTimeoutException;
 import kg.course.library.InvalidRefreshTokenException;
 import kg.course.library.LibraryException;
 import kg.course.library.LimitExceededException;
@@ -71,6 +73,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
         return toResponse(ex, HttpStatus.FORBIDDEN, "Недостаточно прав для выполнения операции", request);
+    }
+
+    /** ЛР 7: внешний сервис ответил ошибкой или недоступен — 502 Bad Gateway. */
+    @ExceptionHandler(ExternalServiceException.class)
+    public ResponseEntity<Object> handleExternalService(ExternalServiceException ex, WebRequest request) {
+        log.warn("Ошибка внешнего сервиса: {}", ex.getMessage());
+        return toResponse(ex, HttpStatus.BAD_GATEWAY, ex.getMessage(), request);
+    }
+
+    /** ЛР 7: внешний сервис не ответил вовремя — 504 Gateway Timeout. */
+    @ExceptionHandler(ExternalServiceTimeoutException.class)
+    public ResponseEntity<Object> handleExternalTimeout(ExternalServiceTimeoutException ex, WebRequest request) {
+        log.warn("Тайм-аут внешнего сервиса: {}", ex.getMessage());
+        return toResponse(ex, HttpStatus.GATEWAY_TIMEOUT, ex.getMessage(), request);
     }
 
     /** Книга/читатель/выдача не найдены — 404 Not Found. */

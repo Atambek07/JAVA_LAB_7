@@ -81,6 +81,18 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- ЛР 7: кэширование результатов внешнего сервиса (@EnableCaching, @Cacheable) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+
+        <!-- ЛР 7: Caffeine — кэш в памяти с временем жизни записей (версия из Spring Boot) -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <!-- Интеграционные тесты: JUnit 5, MockMvc, AssertJ -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -63,6 +63,8 @@ class SecurityMatrixTest {
             "ANONYMOUS, GET,    /api/books,                          200",
             "READER,    GET,    /api/books/9785446109149,            200",
             "LIBRARIAN, GET,    /api/books/search,                   200",
+            // ЛР 7: сведения Open Library — все (книги нет в каталоге → 404 до обращения наружу)
+            "ANONYMOUS, GET,    /api/books/9780134685991/details,    404",
             // POST, PUT, DELETE /api/books/** — LIBRARIAN, ADMIN
             "ANONYMOUS, POST,   /api/books,                          401",
             "READER,    POST,   /api/books,                          403",
