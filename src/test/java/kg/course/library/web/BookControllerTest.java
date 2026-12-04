@@ -61,6 +61,10 @@ class BookControllerTest {
     @MockitoBean
     private LibraryService library;
 
+    /** ЛР 7: счётчик просмотров карточки книги. */
+    @MockitoBean
+    private kg.course.library.service.ViewCounter viewCounter;
+
     /** Нужен AuthenticationManager из SecurityConfig; в этих тестах не вызывается. */
     @MockitoBean
     private UserDetailsService userDetailsService;

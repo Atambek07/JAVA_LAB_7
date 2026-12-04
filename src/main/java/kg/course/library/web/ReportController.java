@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import kg.course.library.BookStat;
 import kg.course.library.ReaderCategory;
 import kg.course.library.repository.ReportRepository;
+import kg.course.library.service.ViewCounter;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,9 +28,18 @@ import java.util.SortedSet;
 public class ReportController {
 
     private final ReportRepository reports;
+    private final ViewCounter viewCounter;
 
-    public ReportController(ReportRepository reports) {
+    public ReportController(ReportRepository reports, ViewCounter viewCounter) {
         this.reports = reports;
+        this.viewCounter = viewCounter;
+    }
+
+    /** ЛР 7, задание 3: число просмотров каждой книги (GET /api/books/{isbn}) с момента запуска. */
+    @GetMapping("/views")
+    @Operation(summary = "Просмотры книг", description = "ISBN → число просмотров карточки с момента запуска приложения")
+    public Map<String, Integer> views() {
+        return viewCounter.snapshot();
     }
 
     /** N самых популярных книг по числу выдач. */

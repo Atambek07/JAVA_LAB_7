@@ -1,5 +1,6 @@
 package kg.course.library.web;
 
+import kg.course.library.service.ViewCounter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import kg.course.library.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,9 +48,11 @@ public class BookController {
     static final int MAX_PAGE_SIZE = 100;
 
     private final LibraryService library;
+    private final ViewCounter viewCounter;
 
-    public BookController(LibraryService library) {
+    public BookController(LibraryService library, ViewCounter viewCounter) {
         this.library = library;
+        this.viewCounter = viewCounter;
     }
 
     /**
@@ -102,6 +105,7 @@ public class BookController {
     @Operation(summary = "Книга по ISBN")
     public BookResponse findByIsbn(@PathVariable String isbn) {
         Book book = library.getBook(new Isbn(isbn));
+        viewCounter.increment(book.getIsbn().value()); // ЛР 7, задание 3: считаются только найденные книги
         return BookResponse.from(book, library.availableCopies(book.getIsbn()));
     }
 
