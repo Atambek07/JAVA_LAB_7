@@ -8,6 +8,7 @@ import org.springframework.cache.caffeine.CaffeineCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.resilience.annotation.EnableResilientMethods;
 import org.springframework.web.client.RestClient;
 
 import java.net.http.HttpClient;
@@ -17,9 +18,11 @@ import java.util.concurrent.Executors;
 
 /**
  * ЛР 7, задание 1: HTTP-клиент внешнего сервиса Open Library и кэш его ответов.
+ * Доп. задание: {@code @EnableResilientMethods} включает {@code @Retryable} Spring Framework 7.
  */
 @Configuration
 @EnableCaching
+@EnableResilientMethods
 public class OpenLibraryConfig {
 
     /** Имя кэша ответов Open Library (используется в {@code @Cacheable}). */

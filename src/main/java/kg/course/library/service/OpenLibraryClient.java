@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.resilience.annotation.Retryable;
+import org.springframework.resilience.retry.MethodRetryPredicate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
@@ -17,6 +19,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.lang.reflect.Method;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.util.List;
@@ -30,6 +33,7 @@ import java.util.Optional;
  *   <li>тайм-аут подключения или чтения — {@link ExternalServiceTimeoutException} (504).</li>
  * </ul>
  * Результат кэшируется на 10 минут; исключения не кэшируются.
+ * Доп. задание: 5xx и тайм-ауты повторяются — всего не более 3 попыток с растущей задержкой.
  */
 @Component
 public class OpenLibraryClient {
@@ -43,7 +47,14 @@ public class OpenLibraryClient {
         this.restClient = restClient;
     }
 
+    /**
+     * Кэш и повторы совместимы при любом порядке прокси: исключения не кэшируются,
+     * в кэш попадает только успешный ответ (в том числе после повторов).
+     * Задержки: retry-delay, затем ×2 (500 мс, 1 с), не больше 5 с.
+     */
     @Cacheable(cacheNames = OpenLibraryConfig.DETAILS_CACHE, key = "#isbn.value()")
+    @Retryable(predicate = OpenLibraryClient.ServerErrorOrTimeout.class, maxRetries = 2,
+            delayString = "${app.openlibrary.retry-delay}", multiplier = 2, maxDelay = 5000)
     public Optional<BookDetails> findByIsbn(Isbn isbn) {
         log.info("Запрос к Open Library: ISBN {}", isbn.value());
         try {
@@ -65,6 +76,18 @@ public class OpenLibraryClient {
                 throw new ExternalServiceTimeoutException("Open Library не ответил вовремя", e);
             }
             throw new ExternalServiceException("Open Library недоступен: " + e.getMostSpecificCause().getMessage(), e);
+        }
+    }
+
+    /**
+     * Доп. задание: повторять только 5xx (ExternalServiceException с причиной HttpServerErrorException)
+     * и тайм-ауты. 404 сюда не доходит (это пустой Optional), прочие 4xx и отказ соединения не повторяются.
+     */
+    public static class ServerErrorOrTimeout implements MethodRetryPredicate {
+        @Override
+        public boolean shouldRetry(Method method, Throwable error) {
+            return error instanceof ExternalServiceTimeoutException
+                    || error instanceof ExternalServiceException && error.getCause() instanceof HttpServerErrorException;
         }
     }
 
