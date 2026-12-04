@@ -52,12 +52,16 @@ public class BookFilesController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Обложка с Content-Type по её формату; нет книги или обложки — 404. */
+    /**
+     * Обложка с Content-Type по её формату; нет книги или обложки — 404.
+     * ЛР 7, задание 6: {@code ?size=small} — миниатюра 200 px, если готова, иначе исходная.
+     */
     @GetMapping("/{isbn}/cover")
-    @Operation(summary = "Получить обложку")
-    public ResponseEntity<Resource> cover(@PathVariable String isbn) {
+    @Operation(summary = "Получить обложку", description = "size=small — уменьшенная копия шириной 200 px, если она уже готова")
+    public ResponseEntity<Resource> cover(@PathVariable String isbn,
+                                          @RequestParam(value = "size", required = false) String size) {
         Isbn id = new Isbn(isbn);
-        CoverService.StoredImage image = covers.find(id)
+        CoverService.StoredImage image = covers.find(id, "small".equals(size))
                 .orElseThrow(() -> new NotFoundException("У книги с ISBN " + id.value() + " нет обложки"));
         return ResponseEntity.ok()
                 .contentType(image.type().mediaType())

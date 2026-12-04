@@ -20,6 +20,10 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -171,5 +175,46 @@ class BookFilesIntegrationTest {
         mockMvc.perform(delete("/api/books/9780134685991")).andExpect(status().isNoContent());
         mockMvc.perform(delete("/api/books/9781617294545")).andExpect(status().isNoContent());
         assertThat(Files.exists(storage)).isTrue();
+    }
+
+    /** ЛР 7, задание 6: миниатюра строится в фоне; ?size=small отдаёт её, когда готова. */
+    @Test
+    void realPng_smallCopyBuiltAsync_andServed() throws Exception {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB), "png", png);
+        upload(ISBN, "cover.png", "image/png", png.toByteArray()).andExpect(status().isNoContent());
+
+        Path small = storage.resolve("covers/" + ISBN + "-small.png");
+        for (int i = 0; i < 50 && !Files.exists(small); i++) {
+            Thread.sleep(100);
+        }
+        assertThat(small).exists();
+
+        byte[] body = mockMvc.perform(get("/api/books/" + ISBN + "/cover").param("size", "small"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andReturn().getResponse().getContentAsByteArray();
+        BufferedImage served = ImageIO.read(new ByteArrayInputStream(body));
+        assertThat(served.getWidth()).isEqualTo(200);
+        assertThat(served.getHeight()).isEqualTo(150);
+        mockMvc.perform(get("/api/books/" + ISBN + "/cover"))
+                .andExpect(content().bytes(png.toByteArray()));
+
+        mockMvc.perform(delete("/api/books/" + ISBN + "/cover")).andExpect(status().isNoContent());
+        assertThat(small).doesNotExist();
+    }
+
+    /** Испорченная картинка: загрузка успешна, миниатюры нет — ?size=small отдаёт исходный файл. */
+    @Test
+    void brokenImage_smallFallsBackToOriginal() throws Exception {
+        String isbn = "9785446109149";
+        upload(isbn, "c.png", "image/png", PNG).andExpect(status().isNoContent());
+        Thread.sleep(300);
+
+        mockMvc.perform(get("/api/books/" + isbn + "/cover").param("size", "small"))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(PNG));
+        assertThat(storage.resolve("covers/" + isbn + "-small.png")).doesNotExist();
+        mockMvc.perform(delete("/api/books/" + isbn + "/cover")).andExpect(status().isNoContent());
     }
 }

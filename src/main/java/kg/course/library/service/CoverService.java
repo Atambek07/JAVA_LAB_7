@@ -55,10 +55,13 @@ public class CoverService {
     }
 
     private final LibraryService library;
+    private final CoverThumbnailer thumbnailer;
     private final Path coversDir;
 
-    public CoverService(LibraryService library, @Value("${app.storage.dir}") Path storageDir) {
+    public CoverService(LibraryService library, CoverThumbnailer thumbnailer,
+                        @Value("${app.storage.dir}") Path storageDir) {
         this.library = library;
+        this.thumbnailer = thumbnailer;
         this.coversDir = storageDir.toAbsolutePath().normalize().resolve("covers");
     }
 
@@ -73,7 +76,10 @@ public class CoverService {
         throw new UnsupportedFileTypeException("Допускаются только изображения PNG и JPEG (тип определяется по содержимому файла)");
     }
 
-    /** Сохраняет обложку существующей книги (404, если книги нет); прежняя обложка другого формата удаляется. */
+    /**
+     * Сохраняет обложку существующей книги (404, если книги нет); прежняя обложка и её миниатюра удаляются.
+     * Миниатюра (задание 6) строится в фоне — метод возвращается, не дожидаясь её.
+     */
     public StoredImage save(Isbn isbn, byte[] content) {
         library.getBook(isbn);
         ImageType type = detectType(content);
@@ -82,6 +88,7 @@ public class CoverService {
             deleteFiles(isbn);
             Path target = original(isbn, type);
             Files.write(target, content);
+            thumbnailer.createSmall(target, small(isbn, type), type.extension());
             return new StoredImage(target, type);
         } catch (IOException e) {
             throw new UncheckedIOException("Не удалось сохранить обложку " + isbn.value(), e);
@@ -94,6 +101,19 @@ public class CoverService {
                 .map(type -> new StoredImage(original(isbn, type), type))
                 .filter(image -> Files.isRegularFile(image.path()))
                 .findFirst();
+    }
+
+    /**
+     * Задание 6: при {@code small} — миниатюра того же формата, что и текущая обложка, если уже готова,
+     * иначе исходное изображение.
+     * shortcut: миниатюра от предыдущей загрузки того же формата может быть видна, пока не готова новая;
+     * хранить версию загрузки, если это станет важно.
+     */
+    public Optional<StoredImage> find(Isbn isbn, boolean small) {
+        return find(isbn).map(image -> {
+            Path smallPath = small(isbn, image.type());
+            return small && Files.isRegularFile(smallPath) ? new StoredImage(smallPath, image.type()) : image;
+        });
     }
 
     /** Удаляет обложку; книги нет — 404, обложки нет — ничего не делает (повторный DELETE тоже 204). */
@@ -110,9 +130,14 @@ public class CoverService {
         return coversDir.resolve(isbn.value() + "." + type.extension());
     }
 
+    Path small(Isbn isbn, ImageType type) {
+        return coversDir.resolve(isbn.value() + "-small." + type.extension());
+    }
+
     private void deleteFiles(Isbn isbn) throws IOException {
         for (ImageType type : ImageType.values()) {
             Files.deleteIfExists(original(isbn, type));
+            Files.deleteIfExists(small(isbn, type));
         }
     }
 
