@@ -15,8 +15,15 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import kg.course.library.service.BatchDetailsResult;
 
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -63,6 +70,37 @@ class BookDetailsControllerTest {
         mockMvc.perform(get("/api/books/9780134685991/details"))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.status").value(502));
+    }
+
+    @Test
+    void batch_anonymous_returnsResultPerIsbn() throws Exception {
+        when(detailsService.detailsBatch(anyList())).thenReturn(List.of(
+                BatchDetailsResult.ok("9780134685991", new BookDetails("Addison-Wesley", 416, "2017", null)),
+                BatchDetailsResult.failed("bad", "Некорректный ISBN: bad")));
+
+        mockMvc.perform(post("/api/books/details/batch").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isbns\":[\"9780134685991\",\"bad\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].details.pages").value(416))
+                .andExpect(jsonPath("$[0].error").doesNotExist())
+                .andExpect(jsonPath("$[1].error").value("Некорректный ISBN: bad"));
+    }
+
+    @Test
+    void batch_moreThan20_returns400() throws Exception {
+        String isbns = IntStream.range(0, 21).mapToObj(i -> "\"97800000000" + (10 + i) + "\"")
+                .collect(Collectors.joining(","));
+        mockMvc.perform(post("/api/books/details/batch").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isbns\":[" + isbns + "]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("isbns"));
+    }
+
+    @Test
+    void batch_empty_returns400() throws Exception {
+        mockMvc.perform(post("/api/books/details/batch").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"isbns\":[]}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

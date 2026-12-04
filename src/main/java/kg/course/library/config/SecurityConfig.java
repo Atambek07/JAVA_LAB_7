@@ -61,6 +61,8 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/books/**").permitAll()
+                        // ЛР 7: пакетный запрос сведений только читает данные — открыт всем, как GET details
+                        .requestMatchers(HttpMethod.POST, "/api/books/details/batch").permitAll()
                         .requestMatchers("/api/books/**").hasAnyRole(LIBRARIAN, ADMIN)
                         // задание 5: чтение одной выдачи — ещё и владельцу; проверка в @PreAuthorize контроллера
                         .requestMatchers(HttpMethod.GET, "/api/loans/{id}").authenticated()

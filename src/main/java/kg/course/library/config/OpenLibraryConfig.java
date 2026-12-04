@@ -12,6 +12,8 @@ import org.springframework.web.client.RestClient;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * ЛР 7, задание 1: HTTP-клиент внешнего сервиса Open Library и кэш его ответов.
@@ -42,6 +44,16 @@ public class OpenLibraryConfig {
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
                 .build();
+    }
+
+    /**
+     * ЛР 7, задание 2: исполнитель параллельных запросов — новый виртуальный поток на задачу.
+     * Виртуальные потоки дёшевы и не держат поток ОС во время ожидания ответа по сети.
+     * {@code close()} при остановке контекста дожидается завершения начатых задач.
+     */
+    @Bean(destroyMethod = "close")
+    public ExecutorService virtualThreadExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
     }
 
     /** Кэш Caffeine: записи живут {@code app.openlibrary.cache-ttl} (10 минут) с момента записи. */
