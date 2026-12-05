@@ -8,8 +8,8 @@
 - Путь: `/home/atambek/Workspace/02_UNIVERSITY_LABS/01_Java_Course/LibraryProject_Lab7/library`
 - Репозиторий: `git@github.com:Atambek07/JAVA_LAB_7.git`, ветка `main`, всё запушено.
 - Статус: задания 1–6 и доп. задание ЛР 7 выполнены, документация `docs/lab7/` и README готовы.
-- `mvn clean verify`: **242 теста, 0 падений**, `BUILD SUCCESS`, 0 предупреждений компилятора.
-- Покрытие JaCoCo: строки **85,0 %**, инструкции 84,5 %, ветви 72,4 % (порог 60 % по
+- `mvn clean verify`: **245 тестов, 0 падений**, `BUILD SUCCESS`, 0 предупреждений компилятора.
+- Покрытие JaCoCo: строки **84,8 %**, инструкции 84,3 %, ветви 72,2 % (порог 60 % по
   инструкциям и ветвям).
 - **Проект ещё не перенесён в `LibraryProject_Lab8`** — перенос по AGENT.md п. 6 только после
   подтверждения пользователя.
@@ -140,7 +140,7 @@ DELETE 204/404 (повторный DELETE — 204); import 200 (`{added, errors}
 
 | Класс | Тестов | Покрывает |
 |---|---:|---|
-| `service/OpenLibraryClientTest` | 6 | разбор ответа, 404, 503, тайм-аут, отказ соединения (без прокси) |
+| `service/OpenLibraryClientTest` | 7 | разбор ответа, 404, 503, тайм-аут, отказ соединения (без прокси) |
 | `service/OpenLibraryCacheTest` | 1 | кэш (в т. ч. 404) — `@SpringJUnitConfig` |
 | `service/OpenLibraryRetryTest` | 6 | число попыток `@Retryable` (`retry-delay=10ms`) |
 | `service/BookDetailsServiceTest` | 3 | параллельно/последовательно, отказ и тайм-аут одного |
@@ -148,13 +148,13 @@ DELETE 204/404 (повторный DELETE — 204); import 200 (`{added, errors}
 | `service/ViewCounterRaceTest` | 3 | гонка `HashMap` (намеренно < 1000), `ConcurrentHashMap` = 1000 |
 | `LastCopyRaceTest` | 1 | ≤ 1 выдачи последнего экземпляра, Testcontainers |
 | `service/CoverServiceTest` | 3 | сигнатуры |
-| `service/CoverThumbnailerTest` | 3 | масштабирование, испорченный файл |
-| `BookFilesIntegrationTest` | 7 | обложки, 413 на настоящем Tomcat (`RANDOM_PORT`), импорт, миниатюра в фоне |
+| `service/CoverThumbnailerTest` | 4 | масштабирование, испорченный файл |
+| `BookFilesIntegrationTest` | 8 | обложки, 413 на настоящем Tomcat (`RANDOM_PORT`), импорт, миниатюра в фоне |
 | `service/OverdueReportServiceTest` | 9 | отчёт, список, 6 вариантов обхода |
 | `web/ReportFilesControllerTest` | 4 | `/files`, `/files/{name}` |
 | `security/SecurityMatrixTest` | 61 | матрица (+11 строк ЛР 7) |
 | остальные (ЛР 3–6) | 128 | `LibraryServiceTest` 14, `BookControllerTest` 10, `RepositoryTest` 20, `LibraryApiIntegrationTest` 24, `EntitiesValidationTest` 20, ЛР 2 — 13, `AuthIntegrationTest` 22, `JwtRolesConverterTest` 1, `AdminInitializerTest` 4 |
-| **Итого** | **242** | |
+| **Итого** | **245** | |
 
 `src/test/resources` нет. Тестовые env — в `pom.xml` (`maven-surefire-plugin` → `environmentVariables`).
 `BookFilesIntegrationTest`, `ReportFilesControllerTest` задают `app.storage.dir` во временную
@@ -180,7 +180,7 @@ DELETE 204/404 (повторный DELETE — 204); import 200 (`{added, errors}
   через сервис напрямую, просмотры страниц **не** будут считаться. **[предположение]** Решить с
   пользователем, считать ли просмотры веб-карточки.
 - Повторы `@Retryable` + тайм-аут чтения 3 с: `GET …/details` к «висящему» Open Library длится
-  до ≈ 10,5 с. В карточке книги ЛР 8 не вызывать Open Library синхронно при рендере, или
+  до ≈ 16,5 с (3 попытки × (2 с подключение + 3 с чтение) + задержки). В карточке книги ЛР 8 не вызывать Open Library синхронно при рендере, или
   использовать HTMX-подгрузку блока.
 - `orTimeout` пакета не прерывает HTTP-запрос — поток дорабатывает в фоне.
 - Счётчик просмотров — в памяти (обнуляется при перезапуске).
@@ -211,7 +211,7 @@ DELETE 204/404 (повторный DELETE — 204); import 200 (`{added, errors}
 1. Перенос в `LibraryProject_Lab8` — по AGENT.md п. 6, **после подтверждения пользователя**;
    сразу сменить origin на `JAVA_LAB_8` (п. 11.3) — иначе код уйдёт в `JAVA_LAB_7`.
 2. Папку ЛР 7 после переноса не менять.
-3. Перед изменениями — `mvn clean verify` (ожидается 242 зелёных).
+3. Перед изменениями — `mvn clean verify` (ожидается 245 зелёных).
 4. Контракты из п. 6 не менять; новые эндпоинты — в `SecurityConfig` и строками в `SecurityMatrixTest`.
 5. Новые миграции — с V8.
 6. Секреты только из env; в код, документацию и handoff — без реальных значений.

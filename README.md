@@ -6,8 +6,8 @@
 ![Spring Boot 4.1.2](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot)
 ![Spring Security 7.1.2](https://img.shields.io/badge/Spring%20Security-7.1.2-6DB33F?logo=springsecurity)
 ![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql)
-![Tests 242](https://img.shields.io/badge/tests-242%20passed-brightgreen)
-![Coverage 85.0%](https://img.shields.io/badge/coverage-85.0%25-brightgreen)
+![Tests 245](https://img.shields.io/badge/tests-245%20passed-brightgreen)
+![Coverage 84.8%](https://img.shields.io/badge/coverage-84.8%25-brightgreen)
 
 ## Содержание
 
@@ -305,7 +305,7 @@ docker exec library-postgres pg_isready -U library -d library
 
 ```bash
 mvn clean verify
-# ожидается: Tests run: 242, Failures: 0 … All coverage checks have been met … BUILD SUCCESS
+# ожидается: Tests run: 245, Failures: 0 … All coverage checks have been met … BUILD SUCCESS
 ```
 
 **6. Запуск приложения**
@@ -517,7 +517,7 @@ mvn clean verify     # тесты + отчёт JaCoCo + проверка пор�
 
 | Класс | Вид | Тестов | Что проверяет |
 |---|---|---:|---|
-| `OpenLibraryClientTest` | unit + `MockRestServiceServer` | 6 | разбор ответа, 404, 503, тайм-аут, отказ соединения |
+| `OpenLibraryClientTest` | unit + `MockRestServiceServer` | 7 | разбор ответа, 404, 503, тайм-аут, отказ соединения |
 | `OpenLibraryCacheTest` | `@SpringJUnitConfig` + Caffeine | 1 | повтор и повторный 404 — из кэша |
 | `OpenLibraryRetryTest` | `@SpringJUnitConfig` + `@EnableResilientMethods` | 6 | число попыток: успех, 404, 503×3, 503-502-200, тайм-аут, 400 |
 | `BookDetailsServiceTest` | unit + Mockito | 3 | параллельно vs последовательно, отказ и тайм-аут одного ISBN |
@@ -525,8 +525,8 @@ mvn clean verify     # тесты + отчёт JaCoCo + проверка пор�
 | `ViewCounterRaceTest` | unit, 50 потоков | 3 | гонка `HashMap` (< 1000), `ConcurrentHashMap` (= 1000) |
 | `LastCopyRaceTest` | `@SpringBootTest` + Testcontainers | 1 | ≤ 1 выдачи последнего экземпляра, 10 раундов |
 | `CoverServiceTest` | unit | 3 | сигнатуры PNG/JPEG |
-| `CoverThumbnailerTest` | unit | 3 | масштабирование 200 px, испорченный файл |
-| `BookFilesIntegrationTest` | `@SpringBootTest(RANDOM_PORT)` + Testcontainers | 7 | обложки, 415, 404, 413 на Tomcat, импорт, миниатюра в фоне |
+| `CoverThumbnailerTest` | unit | 4 | масштабирование 200 px, испорченный файл |
+| `BookFilesIntegrationTest` | `@SpringBootTest(RANDOM_PORT)` + Testcontainers | 8 | обложки, 415, 404, 413 на Tomcat, импорт, миниатюра в фоне |
 | `OverdueReportServiceTest` | unit + `@TempDir` | 9 | формат отчёта, список, 6 вариантов обхода каталогов |
 | `ReportFilesControllerTest` | `@WebMvcTest` | 4 | список и скачивание, обход, 404 |
 | `SecurityMatrixTest` | `@ParameterizedTest` + `@CsvSource` | 61 | матрица «роль — эндпоинт — код» |
@@ -538,9 +538,9 @@ mvn clean verify     # тесты + отчёт JaCoCo + проверка пор�
 | `EntitiesValidationTest` | unit | 20 | инварианты сущностей |
 | `LibraryLab2Test`, `LibraryTest` | unit | 13 | классы ЛР 1–2 |
 | `JwtRolesConverterTest`, `AdminInitializerTest` | unit | 1 + 4 | роли в JWT, администратор при старте |
-| **Итого** | | **242** | |
+| **Итого** | | **245** | |
 
-Покрытие (JaCoCo): строки **85,0 %**, инструкции 84,5 %, ветви 72,4 %; порог — 60 % по
+Покрытие (JaCoCo): строки **84,8 %**, инструкции 84,3 %, ветви 72,2 %; порог — 60 % по
 инструкциям и ветвям. Отчёт: `target/site/jacoco/index.html`. Open Library в тестах не
 вызывается: `MockRestServiceServer` или Mockito.
 
@@ -595,7 +595,7 @@ curl -s -o /dev/null -w '%{http_code}\n' $B/api/reports/files/..%2F..%2Fpom.xml 
 # Доп. задание: повторы — тестом (настоящий Open Library ошибок не даёт)
 mvn test -Dtest=OpenLibraryRetryTest
 
-# Итог: mvn clean verify → 242 теста, BUILD SUCCESS
+# Итог: mvn clean verify → 245 тестов, BUILD SUCCESS
 ```
 
 ## Решение проблем

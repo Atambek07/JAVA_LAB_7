@@ -234,7 +234,7 @@ flowchart TD
 | Обложка уже́ 200 px | растягивается до 200 px (методичка: «шириной 200 пикселей») | допущение агента |
 | Обход каталогов в реальном Tomcat | 400 возвращают слои **до** контроллера (firewall Spring Security, сам Tomcat), тело ответа — не ProblemDetail; своя проверка `startsWith` — второй рубеж, её подтверждают модульные тесты | факт, см. [главу 7.5](#75-обход-каталогов-что-происходит-на-самом-деле) |
 | Отчёт «формата задания 7 ЛР 2» | тот же заголовок и столбцы, что у `ReportWriter`, но данные из JPA: `ReportWriter` работает со старым in-memory `Library` | допущение агента |
-| Повторы при тайм-ауте | одиночный запрос при недоступном сервисе может длиться до ≈ 3 × 3 с + 1,5 с | следствие требований, см. [главу 14](#14-известные-ограничения-проблемы-и-долги) |
+| Повторы при тайм-ауте | одиночный запрос при «висящем» сервисе может длиться до ≈ 3 × (2 с + 3 с) + 1,5 с ≈ 16,5 с | следствие требований, см. [главу 14](#14-известные-ограничения-проблемы-и-долги) |
 
 ---
 
@@ -1460,7 +1460,7 @@ mvn clean verify        # нужен Docker: Testcontainers поднимает p
 Результат последнего прогона (2026-12-05):
 
 ```
-[INFO] Tests run: 242, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 245, Failures: 0, Errors: 0, Skipped: 0
 [INFO] All coverage checks have been met.
 [INFO] BUILD SUCCESS
 ```
@@ -1473,7 +1473,7 @@ mvn clean verify        # нужен Docker: Testcontainers поднимает p
 
 | Класс | Вид | Тестов | Что проверяет |
 |---|---|---:|---|
-| **`service/OpenLibraryClientTest`** | unit + `MockRestServiceServer` | 6 | разбор ответа, 404, 503, тайм-аут, отказ соединения |
+| **`service/OpenLibraryClientTest`** | unit + `MockRestServiceServer` | 7 | разбор ответа, 404, 503, тайм-аут, отказ соединения, нечитаемое тело (HTML, битый JSON) → 502 |
 | **`service/OpenLibraryCacheTest`** | `@SpringJUnitConfig` + Caffeine | 1 | повтор и повторный 404 — из кэша |
 | **`service/OpenLibraryRetryTest`** | `@SpringJUnitConfig` + `@EnableResilientMethods` | 6 | число попыток: успех, 404, 503×3, 503-502-200, тайм-аут×3, 400 |
 | **`service/BookDetailsServiceTest`** | unit + Mockito | 3 | параллельно vs последовательно, отказ одного, тайм-аут одного |
@@ -1481,8 +1481,8 @@ mvn clean verify        # нужен Docker: Testcontainers поднимает p
 | **`service/ViewCounterRaceTest`** | unit, 50 потоков | 3 | гонка `HashMap` (< 1000), `ConcurrentHashMap` (= 1000), снимок |
 | **`LastCopyRaceTest`** | `@SpringBootTest` + Testcontainers | 1 | ≤ 1 выдачи последнего экземпляра, 10 раундов |
 | **`service/CoverServiceTest`** | unit | 3 | сигнатуры PNG/JPEG/прочее |
-| **`service/CoverThumbnailerTest`** | unit | 3 | масштабирование JPEG/PNG, испорченный файл |
-| **`BookFilesIntegrationTest`** | `@SpringBootTest(RANDOM_PORT)` + Testcontainers | 7 | обложки, 415, 404, 413 на Tomcat, импорт, миниатюра в фоне, откат на исходник |
+| **`service/CoverThumbnailerTest`** | unit | 4 | масштабирование JPEG/PNG, испорченный файл, PNG с заголовком 20000×20000 не распаковывается |
+| **`BookFilesIntegrationTest`** | `@SpringBootTest(RANDOM_PORT)` + Testcontainers | 8 | обложки, 415, 404, 413 на Tomcat, импорт, миниатюра в фоне, откат на исходник, удаление книги удаляет обложку |
 | **`service/OverdueReportServiceTest`** | unit + `@TempDir` | 9 | формат отчёта, список, 6 вариантов обхода каталогов, нет файла |
 | **`web/ReportFilesControllerTest`** | `@WebMvcTest` + настоящий сервис | 4 | список и скачивание, `%2F`-обход, `..`, 404 |
 | **`security/SecurityMatrixTest`** | `@ParameterizedTest` + `@CsvSource` | 61 | матрица «роль — эндпоинт — код» (+11 строк ЛР 7) |
@@ -1495,7 +1495,7 @@ mvn clean verify        # нужен Docker: Testcontainers поднимает p
 | `security/AuthIntegrationTest` | `@SpringBootTest` + JWT | 22 | вход, токены, 401/403, refresh/logout |
 | `security/JwtRolesConverterTest` | unit | 1 | `roles` → `ROLE_*` |
 | `security/AdminInitializerTest` | unit + Mockito | 4 | администратор при старте |
-| **Итого** | | **242** | было 178 в ЛР 6, +64 |
+| **Итого** | | **245** | было 178 в ЛР 6, +67 |
 
 ### 12.3. Покрытие JaCoCo
 
@@ -1507,11 +1507,11 @@ mvn clean verify        # нужен Docker: Testcontainers поднимает p
 | `kg.course.library` | 68,8 % | 69,0 % |
 | `kg.course.library.entity` | 92,8 % | 91,3 % |
 | `kg.course.library.repository` | 98,8 % | 99,7 % |
-| `kg.course.library.service` | 91,9 % | 93,8 % |
-| `kg.course.library.web` | 91,9 % | 89,5 % |
-| **Всего** | **85,0 %** (1080/1270) | **84,5 %** |
+| `kg.course.library.service` | 90,4 % | 92,4 % |
+| `kg.course.library.web` | 92,0 % | 89,6 % |
+| **Всего** | **84,8 %** (1103/1301) | **84,3 %** |
 
-Ветви — 72,4 %. Новые классы ЛР 7 по строкам: `OpenLibraryClient`, `ViewCounter`,
+Ветви — 72,2 %. Новые классы ЛР 7 по строкам: `OpenLibraryClient`, `ViewCounter`,
 `BookDetailsController`, `BookFilesController` — 100 %; `ReportController` 94,4 %;
 `BookDetailsService`, `OverdueReportService` 90,9 %; `CoverService` 90,7 %;
 `BookImportService` 82,1 %; `CoverThumbnailer` 80,0 % (не покрыты ветки «нет кодировщика» и
@@ -1530,7 +1530,7 @@ export ADMIN_USERNAME=admin
 export ADMIN_PASSWORD='<≥ 8 символов, буквы и цифры>'
 # необязательно: export APP_STORAGE_DIR=/abs/path/storage  APP_OVERDUE_CRON='0 * * * * *'
 docker compose up -d                                   # PostgreSQL 17 на ${DB_PORT:-6767}
-mvn clean verify                                       # 242 теста, BUILD SUCCESS
+mvn clean verify                                       # 245 тестов, BUILD SUCCESS
 mvn spring-boot:run                                    # http://localhost:8080
 ```
 
@@ -1555,13 +1555,15 @@ java -Djdk.net.hosts.file=/tmp/ol-hosts -jar target/library-1.0-SNAPSHOT.jar
 
 ## 14. Известные ограничения, проблемы и долги
 
+После ревью `/critique` (2026-12-05, коммит `cf26d91`) исправлено: нечитаемое тело ответа Open Library → 502 (было 500), `@Cacheable(sync = true)`, защита миниатюры от «бомбы распаковки» (> 25 Мп не декодируется), устаревшая миниатюра не перезаписывает новую, переполненный пул миниатюр не ломает загрузку, удаление книги удаляет её обложку.
+
 | # | Что | Почему так / что делать |
 |---|---|---|
 | 1 | Обход каталогов на настоящем Tomcat отклоняется firewall Spring Security и самим Tomcat — тело ответа **не ProblemDetail** (JSON Boot или HTML Tomcat) | код 400 соответствует методичке; для ЛР 10 добавить бин `RequestRejectedHandler`, пишущий ProblemDetail; страницу Tomcat для `%2F` можно заменить через `ErrorReportValve` |
-| 2 | Повторы при тайм-аутах: одиночный `GET …/details` к «висящему» сервису длится до ≈ 3 × 3 с + 0,5 с + 1 с ≈ 10,5 с | следствие требований (тайм-аут чтения 3 с, 3 попытки); можно ограничить `timeout` у `@Retryable` |
+| 2 | Повторы при тайм-аутах: одиночный `GET …/details` к «висящему» сервису длится до ≈ 3 × (2 с подключение + 3 с чтение) + 0,5 с + 1 с ≈ 16,5 с; в пакете `orTimeout` (5 с) отвечает клиенту, но задача продолжает повторы в фоне | следствие требований (тайм-ауты и 3 попытки); можно ограничить `timeout` у `@Retryable` |
 | 3 | В пакете `orTimeout` (5 с) не прерывает запрос: опоздавший виртуальный поток дорабатывает в фоне (с повторами — дольше) | клиенту уже ушла ошибка тайм-аута; ресурс — один виртуальный поток |
 | 4 | Счётчик просмотров в памяти: обнуляется при перезапуске и не общий для нескольких экземпляров | требование методички — компонент на `Map`; для ЛР 9 с одним контейнером достаточно |
-| 5 | Миниатюра от предыдущей загрузки того же формата может отдаваться, пока не готова новая | редкая гонка двух загрузок подряд; помечено `shortcut` в `CoverService.find` |
+| 5 | Миниатюра от предыдущей загрузки того же формата видна, пока не готова новая | запоздавшая задача старой загрузки свою миниатюру не записывает (сверка времени изменения исходника, после `/critique`) |
 | 6 | Отчёт пишется по часовому поясу JVM; если приложение не работало в 08:00, отчёт за день не создаётся (пропущенные запуски cron не догоняются) | для ЛР 9: задать `TZ` в контейнере |
 | 7 | Отказ соединения/DNS не повторяется | допущение (глава 2.4) |
 | 8 | Обложку можно загрузить только для книги из каталога; при удалении книги файл обложки остаётся | удаление книги в ЛР 7 не менялось; можно добавить очистку при `DELETE /api/books/{isbn}` |
@@ -1569,4 +1571,6 @@ java -Djdk.net.hosts.file=/tmp/ol-hosts -jar target/library-1.0-SNAPSHOT.jar
 | 10 | В истории есть коммит `d28633b`, после которого модульные тесты `LibraryServiceTest` падали (мокали старый метод) | исправлено следующим коммитом `1dec491`; force-push запрещён правилами проекта |
 | 11 | Значения `app.*` читаются через `@Value` | ЛР 9: `AppProperties` с проверками |
 | 12 | Нет Maven Wrapper | нужен к ЛР 9 (Dockerfile) |
+| 14 | `ViewCounterRaceTest.hashMap_losesIncrements` ждёт, что гонка проявится за 20 раундов; на машине с 1 CPU потоки могут не пересечься и тест упадёт | демонстрационный тест; на 4+ CPU гонка видна с первого раунда (890–908 из 1000) |
+| 15 | Открытый пакетный запрос при недоступном Open Library даёт до 20 × 3 исходящих запросов (ошибки не кэшируются) | решение пользователя открыть batch всем; смягчение — `@ConcurrencyLimit` или короткий кэш ошибок |
 | 13 | Ручная проверка повторов `@Retryable` и ответов 502/504 на настоящем сервисе не проводилась | Open Library отвечал 200/404; поведение подтверждено тестами |
