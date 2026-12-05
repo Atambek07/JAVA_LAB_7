@@ -17,6 +17,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.lang.reflect.Method;
@@ -52,7 +53,8 @@ public class OpenLibraryClient {
      * в кэш попадает только успешный ответ (в том числе после повторов).
      * Задержки: retry-delay, затем ×2 (500 мс, 1 с), не больше 5 с.
      */
-    @Cacheable(cacheNames = OpenLibraryConfig.DETAILS_CACHE, key = "#isbn.value()")
+    // sync: одновременные промахи по одному ISBN (дубли в пакете) ждут один запрос, а не шлют каждый свой
+    @Cacheable(cacheNames = OpenLibraryConfig.DETAILS_CACHE, key = "#isbn.value()", sync = true)
     @Retryable(predicate = OpenLibraryClient.ServerErrorOrTimeout.class, maxRetries = 2,
             delayString = "${app.openlibrary.retry-delay}", multiplier = 2, maxDelay = 5000)
     public Optional<BookDetails> findByIsbn(Isbn isbn) {
@@ -76,6 +78,12 @@ public class OpenLibraryClient {
                 throw new ExternalServiceTimeoutException("Open Library не ответил вовремя", e);
             }
             throw new ExternalServiceException("Open Library недоступен: " + e.getMostSpecificCause().getMessage(), e);
+        } catch (RestClientException e) {
+            // ответ 2xx, но тело не прочитать: не JSON (страница обслуживания), битый JSON, обрыв при чтении
+            if (isTimeout(e)) {
+                throw new ExternalServiceTimeoutException("Open Library не ответил вовремя", e);
+            }
+            throw new ExternalServiceException("Open Library вернул ответ, который не удалось разобрать", e);
         }
     }
 

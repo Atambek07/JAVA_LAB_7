@@ -1,5 +1,6 @@
 package kg.course.library.web;
 
+import kg.course.library.service.CoverService;
 import kg.course.library.service.ViewCounter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import kg.course.library.config.OpenApiConfig;
@@ -49,10 +50,12 @@ public class BookController {
 
     private final LibraryService library;
     private final ViewCounter viewCounter;
+    private final CoverService covers;
 
-    public BookController(LibraryService library, ViewCounter viewCounter) {
+    public BookController(LibraryService library, ViewCounter viewCounter, CoverService covers) {
         this.library = library;
         this.viewCounter = viewCounter;
+        this.covers = covers;
     }
 
     /**
@@ -147,7 +150,9 @@ public class BookController {
     @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
     @Operation(summary = "Удалить книгу")
     public ResponseEntity<Void> delete(@PathVariable String isbn) {
-        library.removeBook(new Isbn(isbn));
+        Isbn id = new Isbn(isbn);
+        library.removeBook(id);
+        covers.deleteFilesOf(id); // ЛР 7: обложка удалённой книги не должна достаться новой книге с тем же ISBN
         return ResponseEntity.noContent().build();
     }
 

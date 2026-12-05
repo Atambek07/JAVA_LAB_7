@@ -109,6 +109,24 @@ class BookFilesIntegrationTest {
         mockMvc.perform(delete("/api/books/" + ISBN + "/cover")).andExpect(status().isNoContent());
     }
 
+    /** После удаления книги её обложка удаляется: созданная заново книга с тем же ISBN без обложки. */
+    @Test
+    void deletingBook_removesItsCover() throws Exception {
+        String isbn = "9781617294945";
+        String body = "{\"isbn\":\"" + isbn + "\",\"title\":\"Временная\",\"authors\":[\"Автор\"],\"year\":2020,\"copies\":1}";
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/books")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+        upload(isbn, "c.png", "image/png", PNG).andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/books/" + isbn)).andExpect(status().isNoContent());
+        assertThat(storage.resolve("covers/" + isbn + ".png")).doesNotExist();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/books")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+        mockMvc.perform(get("/api/books/" + isbn + "/cover")).andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/books/" + isbn)).andExpect(status().isNoContent());
+    }
+
     @Test
     void textFileNamedPng_returns415() throws Exception {
         upload(ISBN, "cover.png", "image/png", "это не картинка".getBytes(StandardCharsets.UTF_8))

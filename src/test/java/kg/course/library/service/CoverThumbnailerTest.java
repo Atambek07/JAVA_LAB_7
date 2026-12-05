@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** ЛР 7, задание 6: масштабирование до 200 px и поведение при испорченном файле (вызов без прокси — синхронно). */
 class CoverThumbnailerTest {
@@ -40,6 +41,29 @@ class CoverThumbnailerTest {
         BufferedImage small = ImageIO.read(dir.resolve("c-small.png").toFile());
         assertThat(small.getWidth()).isEqualTo(200);
         assertThat(small.getHeight()).isEqualTo(600);
+    }
+
+    /**
+     * «Бомба распаковки»: заголовок PNG (IHDR) объявляет 20000×20000, хотя файл крошечный.
+     * Размер читается до распаковки — изображение не декодируется, миниатюры нет, JVM жива.
+     */
+    @Test
+    void hugeDeclaredDimensions_notDecoded() throws Exception {
+        java.nio.ByteBuffer ihdr = java.nio.ByteBuffer.allocate(17)
+                .put("IHDR".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+                .putInt(20_000).putInt(20_000).put((byte) 8).put((byte) 0).put((byte) 0).put((byte) 0).put((byte) 0);
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        crc.update(ihdr.array());
+        java.nio.ByteBuffer png = java.nio.ByteBuffer.allocate(8 + 4 + 17 + 4)
+                .put(new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A})
+                .putInt(13).put(ihdr.array()).putInt((int) crc.getValue());
+        Path source = Files.write(dir.resolve("bomb.png"), png.array());
+
+        assertThatThrownBy(() -> CoverThumbnailer.readLimited(source))
+                .isInstanceOf(java.io.IOException.class)
+                .hasMessageContaining("20000x20000");
+        thumbnailer.createSmall(source, dir.resolve("bomb-small.png"), "png");
+        assertThat(dir.resolve("bomb-small.png")).doesNotExist();
     }
 
     @Test

@@ -67,6 +67,18 @@ class OpenLibraryClientTest {
         assertThat(client.findByIsbn(ISBN)).contains(new BookDetails(null, null, null, null));
     }
 
+    /** 200, но не JSON (страница обслуживания) или битый JSON — 502, а не 500. */
+    @Test
+    void unreadableBody_throwsExternalServiceException() {
+        server.expect(requestTo(URL)).andRespond(withSuccess("<html>Maintenance</html>", MediaType.TEXT_HTML));
+        assertThatThrownBy(() -> client.findByIsbn(ISBN)).isInstanceOf(ExternalServiceException.class)
+                .hasMessageContaining("не удалось разобрать");
+
+        server.reset();
+        server.expect(requestTo(URL)).andRespond(withSuccess("{\"publishers\": [", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.findByIsbn(ISBN)).isInstanceOf(ExternalServiceException.class);
+    }
+
     @Test
     void notFound_returnsEmpty() {
         server.expect(requestTo(URL)).andRespond(withResourceNotFound());

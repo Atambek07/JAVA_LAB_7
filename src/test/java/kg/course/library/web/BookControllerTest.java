@@ -61,6 +61,10 @@ class BookControllerTest {
     @MockitoBean
     private LibraryService library;
 
+    /** ЛР 7: при удалении книги удаляются и файлы её обложки. */
+    @MockitoBean
+    private kg.course.library.service.CoverService coverService;
+
     /** ЛР 7: счётчик просмотров карточки книги. */
     @MockitoBean
     private kg.course.library.service.ViewCounter viewCounter;

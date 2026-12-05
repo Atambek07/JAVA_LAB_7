@@ -3,8 +3,11 @@ package kg.course.library.service;
 import kg.course.library.Isbn;
 import kg.course.library.LibraryService;
 import kg.course.library.UnsupportedFileTypeException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -24,6 +27,8 @@ import java.util.Optional;
  */
 @Service
 public class CoverService {
+
+    private static final Logger log = LoggerFactory.getLogger(CoverService.class);
 
     private static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47};
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
@@ -88,7 +93,12 @@ public class CoverService {
             deleteFiles(isbn);
             Path target = original(isbn, type);
             Files.write(target, content);
-            thumbnailer.createSmall(target, small(isbn, type), type.extension());
+            try {
+                thumbnailer.createSmall(target, small(isbn, type), type.extension());
+            } catch (TaskRejectedException e) {
+                // пул миниатюр переполнен: исходный файл уже сохранён, ?size=small отдаст его
+                log.warn("Миниатюра {} не поставлена в очередь: {}", isbn.value(), e.getMessage());
+            }
             return new StoredImage(target, type);
         } catch (IOException e) {
             throw new UncheckedIOException("Не удалось сохранить обложку " + isbn.value(), e);
@@ -106,8 +116,8 @@ public class CoverService {
     /**
      * Задание 6: при {@code small} — миниатюра того же формата, что и текущая обложка, если уже готова,
      * иначе исходное изображение.
-     * shortcut: миниатюра от предыдущей загрузки того же формата может быть видна, пока не готова новая;
-     * хранить версию загрузки, если это станет важно.
+     * Миниатюра от предыдущей загрузки того же формата видна, пока не готова новая; запоздавшая
+     * задача старой загрузки свою миниатюру не записывает (CoverThumbnailer сверяет время изменения исходника).
      */
     public Optional<StoredImage> find(Isbn isbn, boolean small) {
         return find(isbn).map(image -> {
@@ -132,6 +142,18 @@ public class CoverService {
 
     Path small(Isbn isbn, ImageType type) {
         return coversDir.resolve(isbn.value() + "-small." + type.extension());
+    }
+
+    /**
+     * Удаляет файлы обложки без проверки книги — для удаления самой книги
+     * (иначе книга с тем же ISBN, созданная заново, получила бы старую обложку).
+     */
+    public void deleteFilesOf(Isbn isbn) {
+        try {
+            deleteFiles(isbn);
+        } catch (IOException e) {
+            log.warn("Не удалось удалить файлы обложки {}: {}", isbn.value(), e.toString());
+        }
     }
 
     private void deleteFiles(Isbn isbn) throws IOException {
