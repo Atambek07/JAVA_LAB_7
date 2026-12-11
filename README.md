@@ -546,6 +546,8 @@ mvn clean verify     # тесты + отчёт JaCoCo + проверка пор�
 
 ## Сценарий проверки лабы
 
+> Как объяснить преподавателю, что сделано и как это работает, — в [`docs/lab7/LAB7_DEFENSE.md`](docs/lab7/LAB7_DEFENSE.md).
+
 Нужны запущенное приложение (шаг 6), `jq`, `file`, доступ к `openlibrary.org`, любая картинка
 `cover.png` (PNG или JPEG до 2 МБ) в текущей папке и переменные `ADMIN_USERNAME`/`ADMIN_PASSWORD`.
 Для задания 5 удобно запустить приложение с `APP_OVERDUE_CRON='0 * * * * *'` (отчёт каждую минуту).
@@ -621,6 +623,7 @@ mvn test -Dtest=OpenLibraryRetryTest
 
 | Файл | О чём |
 |---|---|
+| [`docs/lab7/LAB7_DEFENSE.md`](docs/lab7/LAB7_DEFENSE.md) | **как защитить ЛР 7**: суть простыми словами, как работает каждое задание, план показа, вопросы преподавателя с ответами |
 | [`docs/lab7/LAB7_COMPLETE_GUIDE.md`](docs/lab7/LAB7_COMPLETE_GUIDE.md) | полное руководство ЛР 7: по главе на задание, построчный разбор, SQL, потоки, тесты, ограничения |
 | [`docs/lab7/API_EXAMPLES.md`](docs/lab7/API_EXAMPLES.md) | все эндпоинты проекта с реальными ответами и права доступа |
 | [`docs/lab7/LAB7_ANSWERS.md`](docs/lab7/LAB7_ANSWERS.md) | ответы на контрольные вопросы ЛР 7 |
