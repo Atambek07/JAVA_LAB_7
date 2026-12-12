@@ -1,0 +1,1398 @@
+{
+  "info": {
+    "name": "Library — ЛР 7 (задания 1–6)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Запросы по заданиям ЛР 7. Запускать целиком (Run collection) или по папкам, начиная с «0. Подготовка». У каждого запроса во вкладке Docs написано, что он проверяет. Логи приложения (имена потоков, обращения к Open Library) смотри в консоли IDEA."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "if (!pm.collectionVariables.get('runId') || pm.info.requestName.startsWith('00')) {",
+          "  pm.collectionVariables.set('runId', String(Date.now() % 100000).padStart(5, '0'));",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "readerToken",
+      "value": ""
+    },
+    {
+      "key": "readerCard",
+      "value": ""
+    },
+    {
+      "key": "firstDetailsMs",
+      "value": ""
+    },
+    {
+      "key": "viewsBefore",
+      "value": ""
+    },
+    {
+      "key": "raceIsbn",
+      "value": ""
+    },
+    {
+      "key": "coverBytes",
+      "value": ""
+    },
+    {
+      "key": "reportFile",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Подготовка",
+      "description": "Токены администратора и читателя, книги для запросов details.",
+      "item": [
+        {
+          "name": "00 Вход админа",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Получает токен ADMIN (логин и пароль берутся из окружения Library local).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('adminToken', pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "01 Регистрация читателя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Создаёт читателя, нужен для гонки за последний экземпляр (задание 3).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"lab7_{{runId}}\",\n  \"password\": \"Reader12345\",\n  \"fullName\": \"Читатель ЛР7\",\n  \"category\": \"STUDENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('readerCard', pm.response.json().cardNumber);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Вход читателя",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Токен READER: им проверяем, что загрузка файлов закрыта для читателя.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"lab7_{{runId}}\",\n  \"password\": \"Reader12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('readerToken', pm.response.json().accessToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Книга Effective Java в каталоге",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "description": "Добавляет книгу 9780134685991, Open Library её знает. 409 тоже нормально: книга уже есть.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"9780134685991\",\n  \"title\": \"Effective Java\",\n  \"authors\": [\n    \"Joshua Bloch\"\n  ],\n  \"year\": 2018,\n  \"copies\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201/409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Книга, которой нет в Open Library",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "description": "Книга есть в нашем каталоге, но Open Library её не знает (выдуманный ISBN). Нужна для проверки 404 от внешнего сервиса.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"9781111111110\",\n  \"title\": \"Выдуманная книга\",\n  \"authors\": [\n    \"Никто\"\n  ],\n  \"year\": 2020,\n  \"copies\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201/409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Второй читатель",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/readers",
+            "description": "Второй читатель для гонки за последний экземпляр: два разных читателя одновременно берут одну книгу.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardNumber\": \"R-{{runId}}\",\n  \"fullName\": \"Второй читатель ЛР7\",\n  \"category\": \"TEACHER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 1. Внешний сервис и кэш",
+      "description": "RestClient → Open Library, коды ошибок, @Cacheable на 10 минут. Смотри консоль IDEA: строка «Запрос к Open Library: ISBN …» появляется только при реальном обращении к Open Library. 502 и 504 из Postman не вызвать: Open Library должен упасть или зависнуть. Они проверены тестами OpenLibraryClientTest и BookDetailsControllerTest. Чтобы увидеть 504 вручную, запусти приложение с переменной APP_OPENLIBRARY_BASEURL=http://10.255.255.1 (адрес не отвечает → тайм-аут).",
+      "item": [
+        {
+          "name": "1.1 Details — первый запрос (идёт в Open Library)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9780134685991/details",
+            "description": "Первый запрос: кэш пуст, приложение обращается к openlibrary.org (в логе «Запрос к Open Library»). Возвращает publisher, pages, publishDate, coverUrl, остальные поля ответа отбрасываются. Время запомним для сравнения. Если приложение уже запрашивало эту книгу за последние 10 минут, ответ придёт из кэша — это нормально."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('есть поля BookDetails', () => pm.expect(pm.response.json()).to.include.keys('publisher','pages','publishDate','coverUrl'));",
+                  "pm.collectionVariables.set('firstDetailsMs', pm.response.responseTime);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Details — повтор (из кэша)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9780134685991/details",
+            "description": "Тот же ISBN: ответ из кэша Caffeine, без обращения к Open Library (в логе НЕТ новой строки «Запрос к Open Library»). Ответ быстрый, единицы миллисекунд."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('ответ из кэша быстрый (< 100 мс)', () => pm.expect(pm.response.responseTime).to.be.below(100));",
+                  "console.log('первый запрос:', pm.collectionVariables.get('firstDetailsMs'), 'мс, из кэша:', pm.response.responseTime, 'мс');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Книги нет в каталоге → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9789999999990/details",
+            "description": "Книги нет в нашей БД: 404 сразу, к Open Library не обращаемся."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test('сообщение: нет в каталоге', () => pm.expect(pm.response.json().detail).to.match(/не найдена|каталог/i));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Open Library не знает книгу → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9781111111110/details",
+            "description": "Книга в каталоге есть, а Open Library отвечает 404: возвращаем 404 со своим сообщением. Ответ 404 повторно не запрашивается (доп. задание, @Retryable только для 5xx и тайм-аутов)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "pm.test('сообщение: Open Library не знает', () => pm.expect(pm.response.json().detail).to.include('Open Library'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 2. Параллельные запросы",
+      "description": "POST /api/books/details/batch: каждый ISBN обрабатывается в своём виртуальном потоке (CompletableFuture.supplyAsync + newVirtualThreadPerTaskExecutor), общий предел 5 с (orTimeout). В логе IDEA: потоки [virtual-NN] и строка «Пакет N ISBN параллельно: X мс». Сравнение с последовательной обработкой на 10 ISBN: тест BookDetailsServiceTest.tenIsbns_parallelIsMuchFasterThanSequential.",
+      "item": [
+        {
+          "name": "2.1 Пакет из 10 ISBN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books/details/batch",
+            "description": "10 ISBN параллельно. Каждый результат содержит isbn и либо details, либо error. Общее время близко к времени самого медленного запроса, а не к их сумме.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbns\": [\n    \"9780134685991\",\n    \"9785446109149\",\n    \"9785446109606\",\n    \"9785170906302\",\n    \"9785446111012\",\n    \"9781617294545\",\n    \"9780596009205\",\n    \"9780132350884\",\n    \"9780201633610\",\n    \"9781111111110\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const r = pm.response.json();",
+                  "pm.test('10 результатов в исходном порядке', () => { pm.expect(r).to.have.length(10); pm.expect(r[0].isbn).to.eql('9780134685991'); });",
+                  "pm.test('у каждого либо details, либо error', () => r.forEach(x => pm.expect(!!x.details !== !!x.error).to.be.true));",
+                  "pm.test('уложились в 5 с', () => pm.expect(pm.response.responseTime).to.be.below(5500));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Ошибка одного ISBN не ломает остальные",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books/details/batch",
+            "description": "Второй ISBN некорректный, третьего нет в каталоге. У них error, у первого нормальные details: ошибка одной задачи не влияет на остальные (exceptionally).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbns\": [\n    \"9780134685991\",\n    \"12345\",\n    \"9789999999990\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const r = pm.response.json();",
+                  "pm.test('первый ISBN с данными', () => pm.expect(r[0].details).to.be.an('object'));",
+                  "pm.test('некорректный ISBN — ошибка', () => pm.expect(r[1].error).to.be.a('string'));",
+                  "pm.test('ISBN не из каталога — ошибка', () => pm.expect(r[2].error).to.be.a('string'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Пустой список → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books/details/batch",
+            "description": "Валидация: список не может быть пустым.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbns\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Больше 20 ISBN → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books/details/batch",
+            "description": "Валидация: не более 20 ISBN за один запрос.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbns\": [\n    \"9780000000000\",\n    \"9780000000001\",\n    \"9780000000002\",\n    \"9780000000003\",\n    \"9780000000004\",\n    \"9780000000005\",\n    \"9780000000006\",\n    \"9780000000007\",\n    \"9780000000008\",\n    \"9780000000009\",\n    \"9780000000010\",\n    \"9780000000011\",\n    \"9780000000012\",\n    \"9780000000013\",\n    \"9780000000014\",\n    \"9780000000015\",\n    \"9780000000016\",\n    \"9780000000017\",\n    \"9780000000018\",\n    \"9780000000019\",\n    \"9780000000020\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 3. Состояние гонки",
+      "description": "Postman выполняет запросы по очереди, поэтому параллельность сделана в скриптах: pm.sendRequest отправляет запросы одновременно. Полная проверка с 1000 задачами в 50 потоках — тесты ViewCounterRaceTest и LastCopyRaceTest.",
+      "item": [
+        {
+          "name": "3.1 Просмотры до теста",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/views",
+            "description": "Запоминаем счётчик просмотров книги 9780134685991 (ConcurrentHashMap в ViewCounter).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.collectionVariables.set('viewsBefore', pm.response.json()['9780134685991'] || 0);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 100 одновременных просмотров книги",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9780134685991",
+            "description": "Этот запрос плюс 99 параллельных GET из скрипта (итого 100). С HashMap часть увеличений терялась бы, с ConcurrentHashMap.merge — ни одного."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const url = pm.variables.replaceIn('{{baseUrl}}/api/books/9780134685991');",
+                  "const all = Array.from({length: 99}, () => new Promise(res => pm.sendRequest({url, header: {Authorization: 'Bearer ' + pm.collectionVariables.get('adminToken')}}, (e, r) => res(r ? r.code : 0))));",
+                  "Promise.all(all).then(c => pm.test('99 параллельных GET вернули 200', () => pm.expect(c.every(x => x === 200)).to.be.true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Просмотры после: ровно +100",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/views",
+            "description": "Счётчик вырос ровно на 100: ни одно увеличение не потерялось.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const before = Number(pm.collectionVariables.get('viewsBefore'));",
+                  "const after = pm.response.json()['9780134685991'];",
+                  "pm.test(`было ${before}, стало ${after}: +100`, () => pm.expect(after - before).to.eql(100));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Книга с одним экземпляром",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/books",
+            "description": "Создаёт книгу с copies=1 и уникальным ISBN на каждый прогон.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"{{raceIsbn}}\",\n  \"title\": \"Последний экземпляр {{runId}}\",\n  \"authors\": [\n    \"Гонка\"\n  ],\n  \"year\": 2024,\n  \"copies\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('raceIsbn', '9789' + pm.collectionVariables.get('runId') + String(Math.floor(Math.random()*10000)).padStart(4,'0'));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Две выдачи последнего экземпляра одновременно",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{raceIsbn}}",
+            "description": "Скрипт одновременно отправляет 2 запроса POST /api/loans на одну книгу с одним экземпляром (двум разным читателям). Благодаря @Lock(PESSIMISTIC_WRITE) (SELECT … FOR UPDATE) второй ждёт первого: ровно одна выдача 201, вторая — 409 «Нет свободных экземпляров». Сам GET здесь только показывает книгу до выдачи (availableCopies = 1)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const base = pm.variables.replaceIn('{{baseUrl}}');",
+                  "const tok = pm.collectionVariables.get('adminToken');",
+                  "const send = (card) => new Promise(res => pm.sendRequest({url: base + '/api/loans', method: 'POST',",
+                  "  header: {'Content-Type': 'application/json', Authorization: 'Bearer ' + tok},",
+                  "  body: {mode: 'raw', raw: JSON.stringify({cardNumber: card, isbn: pm.collectionVariables.get('raceIsbn')})}}, (e, r) => res(r ? r.code : 0)));",
+                  "Promise.all([send(pm.collectionVariables.get('readerCard')), send('R-' + pm.collectionVariables.get('runId'))]).then(c => {",
+                  "  console.log('коды двух параллельных выдач:', c);",
+                  "  pm.test(`одна выдача создана, вторая отклонена: ${c}`, () => pm.expect(c.slice().sort()).to.eql([201, 409]));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 Книга после гонки: 0 свободных",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/{{raceIsbn}}",
+            "description": "availableCopies = 0, а не −1: двойной выдачи не случилось."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('свободных экземпляров 0', () => pm.expect(pm.response.json().availableCopies).to.eql(0));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 4. Загрузка и выдача файлов",
+      "description": "Обложки (PUT/GET/DELETE /api/books/{isbn}/cover) и импорт CSV. Файлы для загрузки лежат в рабочей папке Postman (~/snap/postman/current/Postman/files). Сохраняются в app.storage.dir (./storage/covers), имя файла = ISBN + расширение.",
+      "item": [
+        {
+          "name": "4.1 Загрузить PNG → 204",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Загрузка multipart, поле file. Тип определяется по первым байтам (89 50 4E 47), а не по имени и не по заголовку.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "cover.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Получить обложку → 200 image/png",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "С токеном администратора. Content-Type соответствует содержимому файла."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('Content-Type image/png', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('image/png'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Текст под видом .png → 415",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Файл fake.png: расширение .png, но внутри текст. Первые байты не PNG и не JPEG → 415 Unsupported Media Type.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "fake.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 415', () => pm.expect(pm.response.code).to.be.oneOf([415]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 Файл 3 МБ → 413 ProblemDetail",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Больше лимита spring.servlet.multipart.max-file-size=2MB → 413 в формате ProblemDetail (application/problem+json).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "big.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 413', () => pm.expect(pm.response.code).to.be.oneOf([413]));",
+                  "pm.test('ProblemDetail', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('problem+json'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 Читатель грузит обложку → 403",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Загрузка доступна только LIBRARIAN и ADMIN.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{readerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "cover.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.6 Удалить обложку → 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Удаляет файл обложки и миниатюру.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.7 Обложки нет → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "После удаления файла нет."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.8 Импорт CSV → added + errors",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/import",
+            "description": "Файл в формате ЛР 2 (BookCsvImporter). Ответ: сколько книг добавлено и список ошибок по строкам (дубль ISBN, нечисловой год). При повторном запуске added=0: Spring in Action уже есть.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "lab7-import.csv"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "const r = pm.response.json();",
+                  "pm.test('есть added и errors', () => pm.expect(r).to.include.keys('added', 'errors'));",
+                  "pm.test('ошибка про нечисловой год', () => pm.expect(r.errors.join(' ')).to.include('abc'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 5. Задачи по расписанию",
+      "description": "@Scheduled(cron = app.reports.overdue-cron) пишет storage/reports/overdue-ГГГГ-ММ-ДД.csv. По умолчанию в 08:00. Чтобы увидеть сразу, в library/.env стоит APP_OVERDUE_CRON=0 * * * * * (каждую минуту); в логе IDEA: [scheduling-1] «Сформирован отчёт о просрочках». Убери эту строку, чтобы вернуть 08:00.",
+      "item": [
+        {
+          "name": "5.1 Список файлов отчётов",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/files",
+            "description": "Имена сформированных файлов в каталоге отчётов.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('это список', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('reportFile', pm.response.json()[0] || 'overdue-1999-01-01.csv');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.2 Скачать отчёт → attachment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/files/{{reportFile}}",
+            "description": "Отдаёт CSV с заголовком Content-Disposition: attachment. 404, если планировщик ещё ни разу не срабатывал.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200/404', () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));",
+                  "if (pm.response.code === 200) pm.test('Content-Disposition: attachment', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.3 Обход каталогов ..%2Fapplication.properties → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/files/..%2Fapplication.properties",
+            "description": "Путь собирается resolve().normalize(), затем проверяется startsWith(каталог отчётов). Выход наружу → 400.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.4 Обход каталогов ..%2F..%2Fpom.xml → 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/files/..%2F..%2Fpom.xml",
+            "description": "Второй вариант из методички: попытка прочитать pom.xml проекта.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5.5 Нет файла → 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/reports/files/overdue-1999-01-01.csv",
+            "description": "Имя корректное, но такого отчёта нет.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Задание 6. Асинхронная обработка",
+      "description": "@Async на пуле coverExecutor (потоки cover-1…cover-4): после загрузки обложки миниатюра шириной 200 px делается в фоне. В логе IDEA: [cover-1] «Миниатюра обложки готова …» уже ПОСЛЕ ответа 204.",
+      "item": [
+        {
+          "name": "6.1 Загрузить обложку 400×300",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Ответ 204 приходит сразу, миниатюра ещё не готова: загрузка не ждёт фоновую задачу.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "cover.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));",
+                  "pm.test('ответ не ждёт обработку (< 500 мс)', () => pm.expect(pm.response.responseTime).to.be.below(500));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.2 Исходник: запоминаем размер",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Размер исходной картинки в байтах."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.collectionVariables.set('coverBytes', pm.response.stream.length);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.3 ?size=small → миниатюра 200 px",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover?size=small",
+            "description": "Через секунду миниатюра готова: ответ меньше исходника. Если миниатюры ещё нет, отдаётся исходник."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('миниатюра меньше исходника', () => pm.expect(pm.response.stream.length).to.be.below(Number(pm.collectionVariables.get('coverBytes'))));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.4 Битая картинка с сигнатурой PNG → 204",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Первые байты PNG, проверку типа файл проходит, исходник сохраняется. В фоне ImageIO не может её прочитать: ошибка только пишется в лог (поток cover-N) и не влияет на загрузку.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "broken.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.5 ?size=small у битой → отдаётся исходник",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover?size=small",
+            "description": "Миниатюры нет (фоновая задача упала), поэтому отдаётся исходный файл: размер совпадает с broken.png."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test('отдан исходник (358 байт)', () => pm.expect(pm.response.stream.length).to.eql(358));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6.6 Убрать тестовую обложку",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/books/9785446109606/cover",
+            "description": "Уборка после проверки.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('статус 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

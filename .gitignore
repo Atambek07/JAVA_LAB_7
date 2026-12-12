@@ -28,3 +28,7 @@ storage/
 
 # Локальный журнал работ агентов (может содержать детали окружения)
 LOGS.md
+
+# Postman: окружение с паролем админа и регенерируемый файл 3 МБ
+postman/*.postman_environment.json
+postman/lab7/big.png
